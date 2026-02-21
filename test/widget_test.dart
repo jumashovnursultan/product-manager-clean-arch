@@ -1,30 +1,65 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+import 'package:clean_architecture/core/utils/calculator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 
-import 'package:clean_architecture/main.dart';
+class MockWeatherService extends Mock implements WeatherService {}
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  late MockWeatherService mockWeatherService;
+  late WeatherRepository repository;
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  setUp(() {
+    mockWeatherService = MockWeatherService();
+    repository = WeatherRepository(mockWeatherService);
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  group('WeatherRepository', () {
+    test('getCityWeather возвращает погоду', () async {
+      // Arrange - настраиваем мок
+      when(
+        () => mockWeatherService.getWeather('Bishkek'),
+      ).thenAnswer((_) async => 'Sunny in Bishkek');
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+      // Act - вызываем метод
+      final result = await repository.getCityWeather('Bishkek');
+
+      // Assert - проверяем результат
+      expect(result, 'Sunny in Bishkek');
+
+      // Проверяем что метод был вызван 1 раз
+      verify(() => mockWeatherService.getWeather('Bishkek')).called(1);
+    });
+
+    test('getCityWeather бросает ошибку если город пустой', () {
+      // Проверяем что бросается ошибка
+      expect(() => repository.getCityWeather(''), throwsException);
+
+      // Проверяем что мок НЕ был вызван (город пустой!)
+      verifyNever(() => mockWeatherService.getWeather(any()));
+    });
+
+    test('getCityWeather работает с разными городами', () async {
+      // Arrange - можем настроить разные ответы
+      when(
+        () => mockWeatherService.getWeather('Almaty'),
+      ).thenAnswer((_) async => 'Rainy in Almaty');
+
+      when(
+        () => mockWeatherService.getWeather('Osh'),
+      ).thenAnswer((_) async => 'Cloudy in Osh');
+
+      // Act & Assert
+      expect(await repository.getCityWeather('Almaty'), 'Rainy in Almaty');
+      expect(await repository.getCityWeather('Osh'), 'Cloudy in Osh');
+    });
+  });
+
+  testWidgets('HelloWidget показывает текст', (WidgetTester tester) async {
+    // Arrange - "рисуем" виджет на экране теста
+    await tester.pumpWidget(MaterialApp(home: HelloWidget()));
+
+    // Assert - проверяем что текст есть на экране
+    expect(find.text('Привет, Мир321!'), findsOneWidget);
   });
 }
